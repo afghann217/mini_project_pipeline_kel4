@@ -1,0 +1,7 @@
+data/raw/
+data/clean/
+archives/
+logs/
+*.log
+*.tar.gz
+.DS_Store
