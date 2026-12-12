@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SeismoWatch - Portal Gempa Kelompok 4</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-main: #f4f7fe;
+            --bg-card: #ffffff;
+            --primary: #2b59ff;
+            --accent-pink: #ff4d94;
+            --accent-orange: #ffb547;
+            --text-dark: #1b2559;
+            --text-muted: #a3aed0;
+            --border-color: #e9edf7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 250px; background: var(--bg-card); padding: 28px 20px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--border-color); }
+        .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; margin-bottom: 36px; padding-left: 10px; }
+        .brand-logo { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--primary) 50%, var(--accent-pink) 50%); }
+        .nav-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        .nav-item { padding: 12px 18px; border-radius: 30px; color: var(--text-muted); font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: 0.2s; text-decoration: none; border: none; background: transparent; width: 100%; text-align: left; }
+        .nav-item.active { background: var(--primary); color: #fff; box-shadow: 0 8px 20px rgba(43, 89, 255, 0.25); }
+        .nav-item:hover:not(.active) { background: #f4f7fe; color: var(--text-dark); }
+        .promo-box { background: #f4f7fe; border-radius: 20px; padding: 20px; text-align: center; margin-top: 24px; }
+        .promo-box p { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+        .btn-download { display: inline-block; background: var(--primary); color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 12px; font-weight: 600; text-decoration: none; box-shadow: 0 4px 12px rgba(43, 89, 255, 0.25); }
+
+        /* Main Layout */
+        .main-wrapper { flex: 1; display: grid; grid-template-columns: 1fr 330px; gap: 24px; padding: 28px; overflow-y: auto; }
+        .center-col { display: flex; flex-direction: column; gap: 22px; }
+        .view-section { display: none; flex-direction: column; gap: 22px; }
+        .view-section.active { display: flex; }
+
+        /* Header */
+        .top-header { display: flex; justify-content: space-between; align-items: center; }
+        .top-header h1 { font-size: 24px; font-weight: 700; }
+        .top-header span { font-size: 13px; color: var(--text-muted); }
+        .search-bar { background: var(--bg-card); padding: 10px 18px; border-radius: 30px; display: flex; align-items: center; gap: 8px; width: 260px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); }
+        .search-bar input { border: none; outline: none; font-size: 13px; width: 100%; color: var(--text-dark); }
+
+        /* Top 3 Mini KPI Cards */
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .card { background: var(--bg-card); border-radius: 20px; padding: 20px; box-shadow: 0 4px 20px rgba(112, 144, 176, 0.08); }
+        .kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .kpi-title { display: flex; align-items: center; gap: 10px; }
+        .badge-icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; }
+        .kpi-name { font-size: 13px; font-weight: 700; }
+        .kpi-sub { font-size: 11px; color: var(--text-muted); }
+        .kpi-delta { font-size: 12px; font-weight: 600; color: #05cd99; }
+        .kpi-val { font-size: 20px; font-weight: 700; }
+
+        /* Middle Charts Row */
+        .mid-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 18px; }
+        .card-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+        .donut-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .legend-list { display: flex; flex-direction: column; gap: 12px; font-size: 12px; }
+        .legend-item { display: flex; align-items: center; gap: 8px; }
+        .dot { width: 9px; height: 9px; border-radius: 50%; }
+
+        /* Bottom Wave Chart */
+        .wave-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .pill-group { display: flex; gap: 6px; }
+        .pill { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+        .pill.active { background: var(--primary); color: #fff; }
+
+        /* Table for Tab Views */
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { text-align: left; color: var(--text-muted); font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
+        td { padding: 12px 0; border-bottom: 1px solid var(--border-color); }
+        .tag-badge { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; background: #f4f7fe; color: var(--primary); }
+
+        /* Right Panel */
+        .right-col { background: var(--bg-card); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 22px; box-shadow: 0 4px 20px rgba(112, 144, 176, 0.08); }
+        .user-bar { display: flex; justify-content: space-between; align-items: center; }
+        .user-info { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; }
+        .alert-card { background: linear-gradient(135deg, #ff5e9c 0%, #c84bff 100%); border-radius: 20px; padding: 20px; color: #fff; position: relative; overflow: hidden; }
+        .alert-card small { opacity: 0.85; font-size: 11px; }
+        .alert-card h2 { font-size: 24px; margin: 6px 0 16px; }
+        .alert-footer { display: flex; justify-content: space-between; font-size: 12px; opacity: 0.95; }
+        .tx-list { display: flex; flex-direction: column; gap: 14px; }
+        .tx-item { display: flex; justify-content: space-between; align-items: center; }
+        .tx-left { display: flex; align-items: center; gap: 10px; }
+        .tx-title { font-size: 13px; font-weight: 700; }
+        .tx-sub { font-size: 11px; color: var(--text-muted); }
+        .tx-right { text-align: right; }
+        .tx-mag { font-size: 13px; font-weight: 700; color: var(--accent-pink); }
+        .summary-box { background: #f4f7fe; padding: 12px; border-radius: 14px; font-size: 11px; color: var(--text-dark); white-space: pre-wrap; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div>
+            <div class="brand">
+                <div class="brand-logo"></div>
+                <span>SeismoPortal</span>
+            </div>
+            <ul class="nav-list">
+                <li><button class="nav-item active" onclick="switchTab('dashboard', this)">Dashboard</button></li>
+                <li><button class="nav-item" onclick="switchTab('tren', this)">Tren Magnitudo</button></li>
+                <li><button class="nav-item" onclick="switchTab('wilayah', this)">Peta Wilayah</button></li>
+                <li><a href="latest_clean.csv" download class="nav-item">Dataset CSV</a></li>
+                <li><a href="latest_summary.txt" target="_blank" class="nav-item">Log Pipeline</a></li>
+            </ul>
+        </div>
+        <div class="promo-box">
+            <p>Pipeline Otomatis Debian<br>SysAdmin & Data Eng Kel. 4</p>
+            <a href="latest_clean.csv" download class="btn-download">Unduh CSV Terbaru</a>
+        </div>
+    </aside>
+
+    <!-- Main Dashboard -->
+    <main class="main-wrapper">
+        <div class="center-col">
+            <!-- Header -->
+            <div class="top-header">
+                <div>
+                    <h1 id="page-title">Dashboard Monitoring Gempa</h1>
+                    <span id="current-date">Memuat status pipeline...</span>
+                </div>
+                <div class="search-bar">
+                    <span>🔍</span>
+                    <input type="text" id="searchInput" placeholder="Cari wilayah gempa..." onkeyup="filterQuakes()">
+                </div>
+            </div>
+
+            <!-- TAB 1: DASHBOARD UTAMA -->
+            <div id="view-dashboard" class="view-section active">
+                <div class="kpi-grid">
+                    <div class="card">
+                        <div class="kpi-top">
+                            <div class="kpi-title">
+                                <div class="badge-icon" style="background:#ffb547;">M</div>
+                                <div><div class="kpi-name">Magnitudo Max</div><div class="kpi-sub">Skala Richter</div></div>
+                            </div>
+                            <span class="kpi-delta">+BMKG</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-max">5.4 SR</div>
+                    </div>
+                    <div class="card">
+                        <div class="kpi-top">
+                            <div class="kpi-title">
+                                <div class="badge-icon" style="background:#2b59ff;">KM</div>
+                                <div><div class="kpi-name">Kedalaman Rata2</div><div class="kpi-sub">Hiposenter</div></div>
+                            </div>
+                            <span class="kpi-delta">Dangkal</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-depth">18.5 km</div>
+                    </div>
+                    <div class="card">
+                        <div class="kpi-top">
+                            <div class="kpi-title">
+                                <div class="badge-icon" style="background:#ff4d94;">Σ</div>
+                                <div><div class="kpi-name">Total Kejadian</div><div class="kpi-sub">Batch Harian</div></div>
+                            </div>
+                            <span class="kpi-delta">Aktif</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-count">14 Kejadian</div>
+                    </div>
+                </div>
+
+                <div class="mid-grid">
+                    <div class="card">
+                        <div class="card-title">Distribusi Kedalaman</div>
+                        <div class="donut-wrap">
+                            <div class="legend-list">
+                                <div class="legend-item"><span class="dot" style="background:#ffb547;"></span><div><strong>Dangkal (<60 km)</strong><br>65% Kejadian</div></div>
+                                <div class="legend-item"><span class="dot" style="background:#2b59ff;"></span><div><strong>Menengah (60-300 km)</strong><br>25% Kejadian</div></div>
+                                <div class="legend-item"><span class="dot" style="background:#ff4d94;"></span><div><strong>Dalam (>300 km)</strong><br>10% Kejadian</div></div>
+                            </div>
+                            <div style="width:130px; height:130px;">
+                                <canvas id="donutChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">
+                            <span>Frekuensi Bulanan</span>
+                            <small style="font-size:11px; color:var(--text-muted);">🔵 <5 SR   🔴 ≥5 SR</small>
+                        </div>
+                        <div style="height:140px;">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="wave-header">
+                        <div class="card-title" style="margin:0;">Grafik Magnitudo vs Kedalaman (km)</div>
+                        <div class="pill-group">
+                            <span class="pill">H</span>
+                            <span class="pill">M</span>
+                            <span class="pill active">B</span>
+                            <span class="pill">T</span>
+                        </div>
+                    </div>
+                    <div style="height:190px;">
+                        <canvas id="waveChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: TREN MAGNITUDO (DETAIL) -->
+            <div id="view-tren" class="view-section">
+                <div class="card">
+                    <div class="card-title">Analisis Tren Magnitudo Harian (Skala Richter)</div>
+                    <div style="height:260px;">
+                        <canvas id="trenDetailChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Log Data Terstruktur (Dari CSV Pipeline)</div>
+                    <table>
+                        <thead>
+                            <tr><th>Wilayah Episentrum</th><th>Magnitudo</th><th>Kedalaman</th><th>Waktu Kejadian</th></tr>
+                        </thead>
+                        <tbody id="quakeTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 3: PETA WILAYAH & ZONA SEISMIK -->
+            <div id="view-wilayah" class="view-section">
+                <div class="card">
+                    <div class="card-title">Pemetaan Zona Seismik Indonesia</div>
+                    <iframe width="100%" height="280" frameborder="0" style="border-radius:14px;"
+                        src="https://www.openstreetmap.org/export/embed.html?bbox=95.0%2C-11.0%2C141.0%2C6.0&layer=mapnik">
+                    </iframe>
+                </div>
+                <div class="card">
+                    <div class="card-title">Klasifikasi Potensi Wilayah Terdampak</div>
+                    <table>
+                        <thead>
+                            <tr><th>Zona Lempeng</th><th>Wilayah Aktif</th><th>Status Aktivitas</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Subduksi Sunda</td><td>Banten, Jabar, Selatan Jatim</td><td><span class="tag-badge">Waspada</span></td></tr>
+                            <tr><td>Busur Banda</td><td>Laut Banda, Maluku</td><td><span class="tag-badge" style="color:#ff4d94;">Tinggi</span></td></tr>
+                            <tr><td>Lempeng Laut Maluku</td><td>Melonguane, Sulut</td><td><span class="tag-badge">Aktif</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel -->
+        <aside class="right-col">
+            <div class="user-bar">
+                <div class="user-info">
+                    <div class="avatar">K4</div>
+                    <span>Kelompok 4 • SysAdmin</span>
+                </div>
+                <span>🔔</span>
+            </div>
+
+            <div>
+                <div class="card-title">Gempa Terkini</div>
+                <div class="alert-card">
+                    <small>Episentrum Utama</small>
+                    <h2 id="latest-mag">5.4 SR • 10 km</h2>
+                    <div class="alert-footer">
+                        <span id="latest-loc">Laut Banda, Maluku</span>
+                        <span id="latest-time">Hari ini</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card-title">Riwayat Gempa <small style="color:var(--primary); font-size:11px;">Live CSV</small></div>
+                <div class="tx-list" id="quakeList"></div>
+            </div>
+
+            <div>
+                <div class="card-title">Status Pipeline (Server)</div>
+                <div class="summary-box" id="pipeline-summary">Memuat summary.txt...</div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        let activeQuakes = [
+            { wilayah: "Laut Banda, Maluku", mag: "5.4", depth: "10 km", waktu: "Hari ini, 13:32 WIB", color: "#ffb547" },
+            { wilayah: "Barat Daya Sumur, Banten", mag: "4.8", depth: "24 km", waktu: "Hari ini, 11:32 WIB", color: "#2b59ff" },
+            { wilayah: "Tenggara Pacitan, Jatim", mag: "4.2", depth: "15 km", waktu: "Hari ini, 10:10 WIB", color: "#ff4d94" },
+            { wilayah: "Timur Laut Melonguane", mag: "5.1", depth: "32 km", waktu: "Kemarin, 18:45 WIB", color: "#2b59ff" },
+            { wilayah: "Selatan Sukabumi, Jabar", mag: "3.9", depth: "12 km", waktu: "Kemarin, 16:30 WIB", color: "#ffb547" }
+        ];
+
+        function switchTab(tabName, btnElement) {
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById('view-' + tabName).classList.add('active');
+
+            const titles = {
+                'dashboard': 'Dashboard Monitoring Gempa',
+                'tren': 'Analisis Tren Magnitudo',
+                'wilayah': 'Peta Wilayah & Zona Seismik'
+            };
+            document.getElementById('page-title').textContent = titles[tabName];
+        }
+
+        function renderQuakeData(items) {
+            document.getElementById('quakeList').innerHTML = items.map(q => `
+                <div class="tx-item">
+                    <div class="tx-left">
+                        <div class="badge-icon" style="background:${q.color}; width:32px; height:32px; font-size:11px;">SR</div>
+                        <div>
+                            <div class="tx-title">${q.wilayah}</div>
+                            <div class="tx-sub">Kedalaman ${q.depth}</div>
+                        </div>
+                    </div>
+                    <div class="tx-right">
+                        <div class="tx-mag">${q.mag} SR</div>
+                        <div class="tx-sub">${q.waktu}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('quakeTableBody').innerHTML = items.map(q => `
+                <tr>
+                    <td><strong>${q.wilayah}</strong></td>
+                    <td><span class="tag-badge" style="color:#ff4d94;">${q.mag} SR</span></td>
+                    <td>${q.depth}</td>
+                    <td>${q.waktu}</td>
+                </tr>
+            `).join('');
+        }
+
+        function filterQuakes() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = activeQuakes.filter(q => q.wilayah.toLowerCase().includes(term));
+            renderQuakeData(filtered);
+        }
+
+        fetch('latest_summary.txt')
+            .then(r => r.text())
+            .then(txt => {
+                document.getElementById('pipeline-summary').textContent = txt.trim();
+                const dateMatch = txt.match(/Tanggal Eksekusi\s*:\s*(.+)/);
+                if (dateMatch) document.getElementById('current-date').textContent = "Update Terakhir: " + dateMatch[1];
+            })
+            .catch(() => { document.getElementById('pipeline-summary').textContent = "Menunggu eksekusi transform.sh"; });
+
+        fetch('latest_clean.csv')
+            .then(r => r.text())
+            .then(csv => {
+                const lines = csv.trim().split('\n').slice(1);
+                if (lines.length > 0 && lines[0].split(',').length >= 3) {
+                    activeQuakes = lines.slice(0, 8).map((row, idx) => {
+                        const cols = row.split(',');
+                        return {
+                            wilayah: cols[0] || "Wilayah Indonesia",
+                            mag: cols[1] || "4.5",
+                            depth: (cols[2] || "15") + " km",
+                            waktu: cols[3] || "Terbaru",
+                            color: ["#ffb547", "#2b59ff", "#ff4d94"][idx % 3]
+                        };
+                    });
+                    document.getElementById('kpi-count').textContent = lines.length + " Kejadian";
+                    document.getElementById('kpi-max').textContent = activeQuakes[0].mag + " SR";
+                    document.getElementById('latest-mag').textContent = `${activeQuakes[0].mag} SR • ${activeQuakes[0].depth}`;
+                    document.getElementById('latest-loc').textContent = activeQuakes[0].wilayah;
+                }
+                renderQuakeData(activeQuakes);
+            })
+            .catch(() => renderQuakeData(activeQuakes));
+
+        new Chart(document.getElementById('donutChart'), {
+            type: 'doughnut',
+            data: { datasets: [{ data: [65, 25, 10], backgroundColor: ['#ffb547', '#2b59ff', '#ff4d94'], borderWidth: 0, cutout: '72%' }] },
+            options: { plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false }
+        });
+
+        new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu'],
+                datasets: [
+                    { data: [12, 19, 14, 10, 18, 13, 9, 21], backgroundColor: '#2b59ff', borderRadius: 6, barThickness: 6 },
+                    { data: [8, 11, 16, 20, 11, 9, 14, 15], backgroundColor: '#ff4d94', borderRadius: 6, barThickness: 6 }
+                ]
+            },
+            options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#f0f3fa' }, ticks: { font: { size: 10 } } } }, responsive: true, maintainAspectRatio: false }
+        });
+
+        new Chart(document.getElementById('waveChart'), {
+            type: 'line',
+            data: {
+                labels: ['01 Des', '02 Des', '03 Des', '04 Des', '05 Des', '06 Des', '07 Des', '08 Des', '09 Des', '10 Des'],
+                datasets: [
+                    { label: 'Kedalaman (km)', data: [15, 42, 28, 55, 22, 38, 18, 52, 25, 40], borderColor: '#ff4d94', backgroundColor: 'rgba(255, 77, 148, 0.08)', tension: 0.45, fill: true, pointRadius: 0 },
+                    { label: 'Magnitudo (x10)', data: [38, 25, 48, 32, 41, 29, 45, 34, 54, 39], borderColor: '#2b59ff', tension: 0.45, pointRadius: 0 }
+                ]
+            },
+            options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#f0f3fa' } } }, responsive: true, maintainAspectRatio: false }
+        });
+
+        new Chart(document.getElementById('trenDetailChart'), {
+            type: 'line',
+            data: {
+                labels: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'],
+                datasets: [{
+                    label: 'Magnitudo Puncak (SR)',
+                    data: [4.2, 4.9, 3.8, 5.4, 4.5, 5.1, 4.7],
+                    borderColor: '#2b59ff',
+                    backgroundColor: 'rgba(43, 89, 255, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    </script>
+</body>
+</html>
