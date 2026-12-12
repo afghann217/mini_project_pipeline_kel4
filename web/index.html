@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SeismoWatch - Portal Monitoring Gempa BMKG</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #f4f5f9;
+            --bg-card: #ffffff;
+            --text-primary: #1a1d2e;
+            --text-secondary: #6e7191;
+            --accent-blue: #3b5bdb;
+            --accent-pink: #f03e3e;
+            --border-color: #e4e7ec;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text-primary); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 250px; background: var(--bg-card); border-right: 1px solid var(--border-color); padding: 24px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+        .brand { display: flex; align-items: center; gap: 12px; padding: 0 12px 28px; font-weight: 700; font-size: 1.2rem; color: var(--accent-blue); }
+        .nav-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+        .nav-item { padding: 12px 16px; border-radius: 10px; cursor: pointer; font-weight: 500; color: var(--text-secondary); transition: all 0.2s; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover { background: #f0f3ff; color: var(--accent-blue); }
+        .nav-item.active { background: var(--accent-blue); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(59, 91, 219, 0.25); }
+        .server-badge { background: #f8f9fc; border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; font-size: 0.78rem; color: var(--text-secondary); }
+        .status-dot { display: inline-block; width: 8px; height: 8px; background: #2b8a3e; border-radius: 50%; margin-right: 6px; }
+
+        /* Main Area */
+        .main-content { flex: 1; padding: 28px 36px; overflow-y: auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+        .topbar h1 { font-size: 1.5rem; font-weight: 700; }
+        .topbar p { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; }
+        .search-box input { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border-color); width: 290px; font-size: 0.88rem; outline: none; background: #fff; }
+        .search-box input:focus { border-color: var(--accent-blue); }
+
+        /* KPI Cards */
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 24px; }
+        .kpi-card { background: var(--bg-card); padding: 20px 24px; border-radius: 14px; border: 1px solid var(--border-color); box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+        .kpi-label { font-size: 0.82rem; color: var(--text-secondary); font-weight: 500; }
+        .kpi-value { font-size: 1.8rem; font-weight: 700; margin-top: 8px; color: var(--text-primary); }
+        .kpi-sub { font-size: 0.78rem; color: #2b8a3e; margin-top: 6px; font-weight: 500; }
+
+        /* Content Grid */
+        .dashboard-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
+        .card { background: var(--bg-card); border-radius: 14px; border: 1px solid var(--border-color); padding: 22px; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-title { font-size: 1rem; font-weight: 600; }
+
+        /* Highlight Card */
+        .highlight-card { background: linear-gradient(135deg, #f03e3e, #862e9c); color: #fff; border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+        .highlight-tag { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; display: inline-block; margin-bottom: 10px; }
+        .highlight-mag { font-size: 2rem; font-weight: 700; }
+        .highlight-loc { font-size: 0.95rem; margin-top: 6px; line-height: 1.4; }
+        .highlight-meta { font-size: 0.8rem; opacity: 0.9; margin-top: 10px; }
+
+        /* Earthquake List */
+        .quake-list { display: flex; flex-direction: column; gap: 12px; max-height: 430px; overflow-y: auto; }
+        .quake-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; transition: 0.15s; gap: 12px; }
+        .quake-item:hover { border-color: var(--accent-blue); background: #fafbff; }
+        .quake-loc { font-weight: 600; font-size: 0.9rem; line-height: 1.35; }
+        .quake-time { font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px; }
+        .quake-mmi { font-size: 0.76rem; color: #3b5bdb; background: #edf2ff; display: inline-block; padding: 3px 8px; border-radius: 6px; margin-top: 6px; font-weight: 500; }
+        .mag-badge { padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+        .mag-high { background: #fff5f5; color: #e03131; border: 1px solid #ffc9c9; }
+        .mag-med { background: #fff9db; color: #e67700; border: 1px solid #ffec99; }
+        .mag-low { background: #ebfbee; color: #2b8a3e; border: 1px solid #b2f2bb; }
+
+        /* Summary Terminal Box */
+        .summary-box { background: #1a1d2e; color: #e9ecef; padding: 16px; border-radius: 10px; font-family: monospace; font-size: 0.82rem; line-height: 1.6; white-space: pre-wrap; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border-color); }
+        th { color: var(--text-secondary); font-weight: 600; background: #f8f9fc; }
+
+        /* Tab Views */
+        .tab-view { display: none; }
+        .tab-view.active { display: block; }
+
+        @media (max-width: 960px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .kpi-grid, .dashboard-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div>
+            <div class="brand">🌐 SeismoWatch</div>
+            <ul class="nav-menu">
+                <li class="nav-item active" onclick="switchTab('dashboard', this)">📊 Dashboard Utama</li>
+                <li class="nav-item" onclick="switchTab('tren', this)">📈 Tabel & Tren Magnitudo</li>
+                <li class="nav-item" onclick="switchTab('peta', this)">🗺️ Koordinat & Wilayah</li>
+            </ul>
+        </div>
+        <div class="server-badge">
+            <div><span class="status-dot"></span><strong>Debian Server Active</strong></div>
+            <div style="margin-top:4px;">Host: 192.168.56.101</div>
+            <div>Sumber: BMKG TEWS Live</div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div>
+                <h1>Monitoring Aktivitas Gempa BMKG</h1>
+                <p id="lastUpdateText">Memuat status pipeline...</p>
+            </div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Cari wilayah atau skala MMI..." onkeyup="filterQuakes()">
+            </div>
+        </div>
+
+        <!-- TAB 1: DASHBOARD UTAMA -->
+        <div id="tab-dashboard" class="tab-view active">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Magnitudo Tertinggi</div>
+                    <div class="kpi-value" id="kpiMaxMag">-</div>
+                    <div class="kpi-sub">Data BMKG Dirasakan</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Kejadian Tercatat</div>
+                    <div class="kpi-value" id="kpiTotal">-</div>
+                    <div class="kpi-sub">Terverifikasi Pipeline CSV</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Rata-rata Magnitudo</div>
+                    <div class="kpi-value" id="kpiAvgMag">-</div>
+                    <div class="kpi-sub">Skala Richter (SR)</div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Daftar Gempa Dirasakan Terbaru (Live CSV)</span>
+                    </div>
+                    <div class="quake-list" id="quakeListContainer"></div>
+                </div>
+
+                <div>
+                    <div class="highlight-card">
+                        <span class="highlight-tag">GEMPA TERKINI BMKG</span>
+                        <div class="highlight-mag" id="latestMag">- SR</div>
+                        <div class="highlight-loc" id="latestLoc">Memuat lokasi...</div>
+                        <div class="highlight-meta" id="latestMeta">-</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Ringkasan Pipeline Server</span>
+                        </div>
+                        <div class="summary-box" id="summaryText">Memuat latest_summary.txt...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: TABEL & TREN MAGNITUDO -->
+        <div id="tab-tren" class="tab-view">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Data Lengkap Hasil Cleaning Pipeline (latest_clean.csv)</span>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tanggal & Jam</th>
+                                <th>Magnitudo</th>
+                                <th>Kedalaman</th>
+                                <th>Koordinat</th>
+                                <th>Wilayah</th>
+                                <th>Dirasakan (MMI)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fullTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: KOORDINAT & WILAYAH -->
+        <div id="tab-peta" class="tab-view">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Sebaran Koordinat Episentrum & Dampak Wilayah</span>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Wilayah Episentrum</th>
+                                <th>Koordinat (Lat, Lon)</th>
+                                <th>Magnitudo</th>
+                                <th>Wilayah Terdampak (MMI)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coordTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let allQuakes = [];
+
+        function switchTab(tabName, el) {
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            el.classList.add('active');
+        }
+
+        // Parser CSV yang akurat menangani tanda kutip ganda & koma di dalam kolom
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split(/\r?\n/);
+            if (lines.length < 2) return [];
+            const data = [];
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = parseCSVLine(lines[i]);
+                if (cols.length >= 8) {
+                    data.push({
+                        tanggal: cols[0],
+                        jam: cols[1],
+                        datetime: cols[2],
+                        coordinates: cols[3],
+                        magnitudo: parseFloat(cols[4]) || 0,
+                        kedalaman: cols[5],
+                        wilayah: cols[6],
+                        dirasakan: cols[7]
+                    });
+                }
+            }
+            return data;
+        }
+
+        function renderQuakes(list) {
+            const container = document.getElementById('quakeListContainer');
+            container.innerHTML = '';
+            list.forEach(q => {
+                const badgeClass = q.magnitudo >= 5.0 ? 'mag-high' : (q.magnitudo >= 4.0 ? 'mag-med' : 'mag-low');
+                container.innerHTML += `
+                    <div class="quake-item">
+                        <div>
+                            <div class="quake-loc">${q.wilayah}</div>
+                            <div class="quake-time">🕒 ${q.tanggal} • ${q.jam} | Kedalaman: ${q.kedalaman} | Koordinat: ${q.coordinates}</div>
+                            <div class="quake-mmi">📍 Dirasakan: ${q.dirasakan || '-'}</div>
+                        </div>
+                        <div class="mag-badge ${badgeClass}">${q.magnitudo.toFixed(1)} SR</div>
+                    </div>
+                `;
+            });
+        }
+
+        function filterQuakes() {
+            const keyword = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = allQuakes.filter(q =>
+                q.wilayah.toLowerCase().includes(keyword) ||
+                q.dirasakan.toLowerCase().includes(keyword) ||
+                q.tanggal.toLowerCase().includes(keyword)
+            );
+            renderQuakes(filtered);
+        }
+
+        async function loadData() {
+            try {
+                const csvRes = await fetch('latest_clean.csv?t=' + Date.now());
+                const csvText = await csvRes.text();
+                allQuakes = parseCSV(csvText);
+
+                if (allQuakes.length > 0) {
+                    const maxMag = Math.max(...allQuakes.map(q => q.magnitudo));
+                    const avgMag = allQuakes.reduce((sum, q) => sum + q.magnitudo, 0) / allQuakes.length;
+                    const latest = allQuakes[0];
+
+                    document.getElementById('kpiMaxMag').textContent = maxMag.toFixed(1) + ' SR';
+                    document.getElementById('kpiTotal').textContent = allQuakes.length + ' Kejadian';
+                    document.getElementById('kpiAvgMag').textContent = avgMag.toFixed(2) + ' SR';
+
+                    document.getElementById('latestMag').textContent = latest.magnitudo.toFixed(1) + ' SR';
+                    document.getElementById('latestLoc').textContent = latest.wilayah;
+                    document.getElementById('latestMeta').textContent = `${latest.tanggal} ${latest.jam} • Kedalaman ${latest.kedalaman} • MMI: ${latest.dirasakan}`;
+                    document.getElementById('lastUpdateText').textContent = `Data BMKG Live • Kejadian Terbaru: ${latest.tanggal} ${latest.jam}`;
+
+                    renderQuakes(allQuakes);
+
+                    const fullBody = document.getElementById('fullTableBody');
+                    const coordBody = document.getElementById('coordTableBody');
+                    fullBody.innerHTML = '';
+                    coordBody.innerHTML = '';
+
+                    allQuakes.forEach(q => {
+                        fullBody.innerHTML += `
+                            <tr>
+                                <td>${q.tanggal}<br><small style="color:#6e7191">${q.jam}</small></td>
+                                <td><strong>${q.magnitudo.toFixed(1)} SR</strong></td>
+                                <td>${q.kedalaman}</td>
+                                <td><code>${q.coordinates}</code></td>
+                                <td>${q.wilayah}</td>
+                                <td>${q.dirasakan}</td>
+                            </tr>
+                        `;
+                        coordBody.innerHTML += `
+                            <tr>
+                                <td><strong>${q.wilayah}</strong></td>
+                                <td><code>${q.coordinates}</code></td>
+                                <td>${q.magnitudo.toFixed(1)} SR (${q.kedalaman})</td>
+                                <td>${q.dirasakan}</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                const sumRes = await fetch('latest_summary.txt?t=' + Date.now());
+                const sumText = await sumRes.text();
+                document.getElementById('summaryText').textContent = sumText;
+            } catch (err) {
+                document.getElementById('summaryText').textContent = 'Gagal memuat data: ' + err.message;
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
