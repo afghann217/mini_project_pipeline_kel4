@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -e
+
+echo "[pre-commit] Menjalankan pengecekan kualitas kode & kebersihan repo..."
+
+# Ambil daftar file yang masuk staging (Added, Copied, Modified, Renamed)
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ -z "$STAGED_FILES" ]; then
+    exit 0
+fi
+
+ERROR_FOUND=0
+
+for FILE in $STAGED_FILES; do
+    # 1. Cegah file data/arsip/log ikut ter-commit
+    case "$FILE" in
+        *.csv|*.tar.gz|*.tgz|*.gz|*.log|data/*|archives/*|logs/*)
+            echo "[ERROR] File data/arsip/log dilarang masuk ke Git: $FILE"
+            ERROR_FOUND=1
+            ;;
+    esac
+
+    # 2. Cegah file berukuran > 5MB
+    if [ -f "$FILE" ]; then
+        FILE_SIZE=$(wc -c < "$FILE")
+        if [ "$FILE_SIZE" -gt 5242880 ]; then
+            echo "[ERROR] Ukuran file melebihi 5MB ($FILE_SIZE bytes): $FILE"
+            ERROR_FOUND=1
+        fi
+    fi
+
+    # 3. Validasi khusus file shell script (.sh)
+    if [[ "$FILE" == *.sh ]] && [ -f "$FILE" ]; then
+        # Cek sintaks bash
+        if ! bash -n "$FILE"; then
+            echo "[ERROR] Terdeteksi syntax error pada skrip: $FILE"
+            ERROR_FOUND=1
+        fi
+
+        # Cek izin eksekusi jika berada di folder scripts/
+        if [[ "$FILE" == scripts/* ]] && [ ! -x "$FILE" ]; then
+            echo "[ERROR] Skrip di folder scripts/ wajib executable (jalankan: chmod +x $FILE): $FILE"
+            ERROR_FOUND=1
+        fi
+    fi
+done
+
+if [ "$ERROR_FOUND" -ne 0 ]; then
+    echo "[pre-commit] Commit DIBATALKAN. Perbaiki error di atas terlebih dahulu."
+    exit 1
+fi
+echo "[pre-commit] Semua pengecekan lolos!"
+exit 0
